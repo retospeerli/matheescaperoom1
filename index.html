@@ -1,1 +1,64 @@
-
+<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="author" content="Reto Speerli"><title>Die sechs Schlüssel · 3D Escape Room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fcf7e8;background:radial-gradient(ellipse at 15% 30%,#184446,transparent 60%),#08171e;font:17px/1.5 system-ui}main{min-height:100dvh;display:grid;place-items:center;padding:4vw;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:44px 44px}article{width:min(960px,92vw);display:grid;grid-template-columns:1.1fr 1fr;gap:6vw;align-items:center}small,summary{color:#79e1c4;letter-spacing:.13em;font-weight:700}h1{font:700 clamp(45px,6vw,80px)/1 Georgia;margin:20px 0}p{color:#c0d5d6}form,dialog{background:#102831;color:inherit;border:1px solid #396065;padding:clamp(20px,3vw,40px);border-radius:18px;box-shadow:0 22px 60px #0004}input,select,button{font:inherit;border-radius:9px;padding:12px 15px;width:100%}input,select{background:#091b22;color:white;border:1px solid #527479;margin:6px 0 18px}button{font-weight:bold;color:#10232c;border:0;background:#ffcb72;cursor:pointer}button:hover{filter:brightness(1.12)}label{font-weight:650}summary{font-size:13px;cursor:pointer}details{margin-top:22px}#err{color:#ffb69b}header{display:flex;align-items:center;height:46px;justify-content:space-between;padding:0 12px;font-size:14px}header button{width:auto;padding:5px 12px;background:#23434d;color:white}iframe{width:100%;height:calc(100dvh - 46px);border:0;display:block}dialog{width:min(420px,94vw);text-align:center}dialog::backdrop{background:#001418aa}strong{display:block;color:#ffcf79;letter-spacing:.1em;font: bold clamp(24px,6vw,36px) monospace;margin:15px 0} [hidden]{display:none!important}@media(max-width:730px){article{grid-template-columns:1fr;gap:12px}h1{font-size:40px}header{font-size:12px}}
+</style>
+<main id="home"><article><section><small>3D ESCAPE ROOM &nbsp; / &nbsp; RETO SPEERLI</small>
+<h1>Die sechs<br>Schlüssel</h1><p>Sechs Räume, sechs Rätsel. Öffne die letzte Tür und entkomme aus der Schatzkammer.</p>
+<details><summary>DEIN WEG</summary><ol id="route"></ol></details></section>
+<form id="login"><label for="player">Spielername</label><input id="player" placeholder="Mindestens 6 Buchstaben" required maxlength="48" autocomplete="off">
+<label for="choice">Level</label><select id="choice"><option value="-1">Automatisch anhand des Codes</option></select>
+<label for="key">Zugangscode</label><input id="key" placeholder="Für Level 1 auch ohne Code" autocomplete="off" maxlength="24" spellcheck="false">
+<div id="err" role="alert"></div><button>Tür öffnen →</button><p>Notiere nach jedem Raum die Levelnummer und deinen Code. Mit demselben Namen und Code kannst du später weiterspielen.</p></form></article></main>
+<section id="play" hidden><header><span id="title"></span><button id="leave">Zum Login</button></header><div id="stage"></div></section>
+<dialog id="win"><small id="badge"></small><h2 id="dest"></h2><strong id="token"></strong><p id="note"></p><button id="next"></button></dialog>
+<script src="crypto.js"></script><script>
+const $=id=>document.getElementById(id);
+const rooms=[];
+let level,frame,codes,won,timer,urls=[];
+names.forEach(n=>$('route').append(Object.assign(document.createElement('li'),{textContent:n})));
+names.forEach((n,i)=>$('choice').add(new Option((i+1)+' · '+n,i)));
+const initial=Number(new URLSearchParams(location.search).get('level'));
+if(Number.isInteger(initial)&&initial>=1&&initial<=6)$('choice').value=initial-1;
+$('choice').onchange=()=>{$('err').textContent=''};
+$('login').onsubmit=e=>{
+ e.preventDefault();const k=clean($('player').value), val=$('key').value.trim().toUpperCase();
+ if(k.length<6){$('err').textContent='Wähle einen Namen mit mindestens sechs Buchstaben.';return}
+ codes=words.map(w=>encrypt(w,k));
+ const i=val?codes.indexOf(val):0;
+ if(i<0||(+ $('choice').value>=0&&i!==Number($('choice').value))){$('err').textContent='Prüfe deinen Namen, das Level und den Code.';return}
+ $('err').textContent='';openRoom(i)
+};
+function clearRoom(){clearTimeout(timer);$('stage').replaceChildren();urls.forEach(u=>URL.revokeObjectURL(u));urls=[];frame=null}
+function openRoom(i){
+ clearRoom();level=i;won=false;$('home').hidden=true;$('play').hidden=false;
+ $('title').textContent='0'+(i+1)+' / 06   ·   '+names[i];
+ const [v,html]=rooms[i];
+ function moduleURL(file){const u=URL.createObjectURL(new Blob([assets[v+'-'+file]],{type:'text/javascript'}));urls.push(u);return u}
+ const imports={'three':moduleURL('three.module.js'),'three/addons/controls/OrbitControls.js':moduleURL('OrbitControls.js')};
+ frame=document.createElement('iframe');frame.title=names[i];frame.srcdoc=html.replace('@@MAP@@','<script type="importmap">'+JSON.stringify({imports})+'<\/script>').replaceAll('@@NEXT@@',codes[i+1]||'');
+ $('stage').append(frame)
+}
+function roomWon(source){
+ if(!frame||source!==frame.contentWindow||won)return;
+ won=true;const last=level===5;
+ if(last&&parent!==window)parent.postMessage({result:{score:{raw:6,max:6,scaled:1}}},'https://learningview.org');
+ $('badge').textContent='LEVEL '+(level+1)+' GELÖST';
+ $('dest').textContent=last?'Du bist entkommen!':'Level '+(level+2)+' · '+names[level+1];
+ $('token').textContent=last?'':codes[level+1];
+ $('note').textContent=last?'Du hast die letzte Tür geöffnet. Die Schatzkammer liegt hinter dir.':'Notiere Level '+(level+2)+' und den Code für «'+$('player').value.trim()+'».';
+ $('next').textContent=last?'Zurück zum Login':'Weiter zu Level '+(level+2)+' →';
+ timer=setTimeout(()=>$('win').showModal(),last?6800:3400)
+}
+function back(){$('choice').value=-1;clearRoom();$('play').hidden=true;$('home').hidden=false;$('key').value='';$('player').focus()}
+$('win').oncancel=e=>e.preventDefault();
+$('next').onclick=()=>{$('win').close();if(level===5)back();else openRoom(level+1)};
+$('leave').onclick=()=>{if(won)$('win').showModal();else if(confirm('Zum Login zurück? Das aktuelle Rätsel beginnt beim nächsten Mal von vorne.'))back()};
+</script>
+<script src="bibliotheken.js"></script>
+<script src="levels/level1.js"></script>
+<script src="levels/level2.js"></script>
+<script src="levels/level3.js"></script>
+<script src="levels/level4.js"></script>
+<script src="levels/level5.js"></script>
+<script src="levels/level6.js"></script>
+</html>
